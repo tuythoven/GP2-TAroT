@@ -2,7 +2,7 @@
 Repo for CS456 group project 2
 # CS456 – Modern Cybersecurity: Mini Group Project 2 (Part 1)
 
-A lightweight, cross-platform **Secure Notes Web Application** built using Python's standard library and SQLite. It implements **stateless-to-stateful HTTP session management** linking credential authentication to role-based and resource-ownership authorization.
+A lightweight, cross-platform **Secure Notes Web Application** built using Python's standard library and SQLite. It implements **stateless-to-stateful HTTP session management** linking credential authentication to role-based and resource-ownership authorization as well as keeping a detailed list of logins.
 
 ## Local Application URL & Port
 
