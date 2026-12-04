@@ -25,12 +25,14 @@ cd GP2-TAroT
 
   ```bash
   python3 app.py
+    Tested using python3.11 app.py
   ```
 
 * **Windows (Command Prompt or PowerShell):**
 
   ```powershell
   python app.py
+    Tested using python3.11 app.py
   ```
 
 On startup, `app.py` automatically creates `notes.db` in the project directory, initializes the schema (`users`, `sessions`, `notes`), seeds the test accounts and sample notes, and starts listening at `http://localhost:8000`.
