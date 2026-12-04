@@ -7,6 +7,7 @@ import time
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from datetime import datetime, timezone
 
 DB_PATH = Path(__file__).resolve().parent / "notes.db"
 COOKIE_NAME = "sid"
@@ -248,6 +249,9 @@ def get_session(sid: str | None):
         return None
     return dict(row)
 
+def security_log(event, username="unknown"):
+    timestamp = datetime.now(timezone.utc).isoformat()
+    print(f"[SECURITY] {timestamp} | {event} | User: {username!r}")
 
 class Handler(BaseHTTPRequestHandler):
     def _cookie_sid(self) -> str | None:
@@ -264,23 +268,39 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         return json.loads(self.rfile.read(length).decode())
 
+    
     def _send(self, code: int, payload: dict, set_cookie_header: str | None = None):
         data = json.dumps(payload).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+
         if set_cookie_header:
             self.send_header("Set-Cookie", set_cookie_header)
         self.end_headers()
         self.wfile.write(data)
 
+
+    
     def _send_html(self, html: str):
         data = html.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+
         self.end_headers()
         self.wfile.write(data)
+
 
     def _auth_session(self):
         sess = get_session(self._cookie_sid())
@@ -331,6 +351,7 @@ class Handler(BaseHTTPRequestHandler):
 
         elif path == "/admin/stats":
             if sess["role"] != "admin":
+                security_log("ADMIN ACCESS DENIED", sess["username"])
                 self._send(403, {"error": "Admin only"})
                 return
             with db() as conn:
@@ -354,6 +375,7 @@ class Handler(BaseHTTPRequestHandler):
                     (username,),
                 ).fetchone()
             if not user or not verify_pw(password, user["password_hash"]):
+                security_log("FAILED LOGIN", username)
                 self._send(401, {"error": "Invalid credentials"})
                 return
 
@@ -365,6 +387,7 @@ class Handler(BaseHTTPRequestHandler):
                     (sid, user["id"], user["role"], expires_at),
                 )
             cookie_val = f"{COOKIE_NAME}={sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age={TTL_SECONDS}"
+            security_log("SUCCESSFUL LOGIN", user["username"])
             self._send(200, {"logged_in_as": user["username"], "role": user["role"]}, cookie_val)
             return
 
@@ -375,6 +398,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/logout":
             with db() as conn:
                 conn.execute("UPDATE sessions SET revoked = 1 WHERE sid = ?", (sess["sid"],))
+                security_log("LOGOUT", sess["username"])
             self._send(200, {"logged_out": True}, f"{COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0")
 
         elif path == "/notes":
